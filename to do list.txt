@@ -1,0 +1,227 @@
+from flask import Flask, request, redirect, render_template_string
+import sqlite3
+
+app = Flask(__name__)
+
+# Database Setup
+conn = sqlite3.connect("todo.db")
+cursor = conn.cursor()
+
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS tasks(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task TEXT NOT NULL,
+    status TEXT DEFAULT 'Pending'
+)
+""")
+
+conn.commit()
+conn.close()
+
+
+def get_db():
+    conn = sqlite3.connect("todo.db")
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+<title>To-Do List App</title>
+
+<style>
+
+body{
+    font-family:Arial;
+    background:#f4f4f4;
+    padding:30px;
+}
+
+.container{
+    width:700px;
+    margin:auto;
+}
+
+h1{
+    text-align:center;
+}
+
+form{
+    display:flex;
+    gap:10px;
+}
+
+input{
+    flex:1;
+    padding:10px;
+}
+
+button{
+    padding:10px;
+    background:green;
+    color:white;
+    border:none;
+}
+
+table{
+    width:100%;
+    margin-top:20px;
+    background:white;
+    border-collapse:collapse;
+}
+
+th,td{
+    border:1px solid #ddd;
+    padding:12px;
+    text-align:center;
+}
+
+a{
+    text-decoration:none;
+    padding:5px 10px;
+    color:white;
+    border-radius:4px;
+}
+
+.complete{
+    background:green;
+}
+
+.delete{
+    background:red;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>To-Do List Application</h1>
+
+<form method="POST" action="/add">
+
+<input
+type="text"
+name="task"
+placeholder="Enter Task"
+required>
+
+<button type="submit">
+Add Task
+</button>
+
+</form>
+
+<table>
+
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Status</th>
+<th>Actions</th>
+</tr>
+
+{% for task in tasks %}
+<tr>
+<td>{{task.id}}</td>
+<td>{{task.task}}</td>
+<td>{{task.status}}</td>
+
+<td>
+
+<a class="complete"
+href="/complete/{{task.id}}">
+Complete
+</a>
+
+<a class="delete"
+href="/delete/{{task.id}}">
+Delete
+</a>
+
+</td>
+
+</tr>
+{% endfor %}
+
+</table>
+
+</div>
+
+</body>
+</html>
+"""
+
+
+@app.route("/")
+def home():
+    conn = get_db()
+
+    tasks = conn.execute(
+        "SELECT * FROM tasks"
+    ).fetchall()
+
+    conn.close()
+
+    return render_template_string(
+        HTML,
+        tasks=tasks
+    )
+
+
+@app.route("/add", methods=["POST"])
+def add_task():
+
+    task = request.form["task"]
+
+    conn = get_db()
+
+    conn.execute(
+        "INSERT INTO tasks(task) VALUES(?)",
+        (task,)
+    )
+
+    conn.commit()
+    conn.close()
+
+    return redirect("/")
+
+
+@app.route("/complete/<int:id>")
+def complete_task(id):
+
+    conn = get_db()
+
+    conn.execute(
+        "UPDATE tasks SET status='Completed' WHERE id=?",
+        (id,)
+    )
+
+    conn.commit()
+    conn.close()
+
+    return redirect("/")
+
+
+@app.route("/delete/<int:id>")
+def delete_task(id):
+
+    conn = get_db()
+
+    conn.execute(
+        "DELETE FROM tasks WHERE id=?",
+        (id,)
+    )
+
+    conn.commit()
+    conn.close()
+
+    return redirect("/")
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
